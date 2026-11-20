@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>חפש את המטמון באילת - מגמת השח"ר</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <!-- Firebase App & Database (v9 SDK) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800;900&display=swap');
+    
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Assistant', sans-serif;
+      background-color: #050811;
+      color: #f8fafc;
+    }
+
+    .shahar-bg-overlay {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(to bottom, rgba(5, 8, 17, 0.88), rgba(5, 8, 17, 0.96)),
+        url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: cover;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.93);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .gold-gradient {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    }
+
+    .cyan-gradient {
+      background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+    }
+
+    .slider-container::-webkit-scrollbar {
+      display: none;
+    }
+    .slider-container {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 158, 11, 0.4);
+      border-radius: 4px;
+    }
+
+    .text-dynamic-title { font-size: clamp(1.35rem, 3.8vw, 2.5rem); }
+    .text-dynamic-body { font-size: clamp(1.05rem, 2.8vw, 1.85rem); }
+    .text-dynamic-sub { font-size: clamp(0.95rem, 2.3vw, 1.45rem); }
+    .text-dynamic-btn { font-size: clamp(1.1rem, 2.8vw, 1.85rem); }
+  </style>
+</head>
+<body class="flex flex-col w-screen h-screen overflow-hidden">
+
+  <div class="shahar-bg-overlay"></div>
+
+  <!-- Header Bar -->
+  <header class="flex-shrink-0 z-50 glass-card border-b border-slate-800 px-4 py-3 shadow-lg">
+    <div class="w-full flex justify-between items-center max-w-7xl mx-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center border border-amber-500/40 bg-slate-900/90 p-1">
+          <i data-lucide="shield" class="w-6 h-6 text-amber-400"></i>
+        </div>
+        <div>
+          <h1 class="font-black text-base sm:text-xl text-amber-400 leading-tight tracking-wide">מגמת השח"ר באילת</h1>
+          <p class="text-xs sm:text-sm text-slate-300 font-semibold">לוח משימות טקטי • 20 תחנות</p>
+        </div>
+      </div>
+      
+      <button onclick="openTeamModal()" id="teamHeaderBadge" class="hidden flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-full px-4 py-2 text-sm sm:text-base text-slate-200 hover:bg-slate-700 transition">
+        <span id="headerTeamIcon" class="text-lg">🚩</span>
+        <span id="headerTeamName" class="font-bold">בחר צוות</span>
+        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+      </button>
+
+      <div id="onboardingStepBadge" class="bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-bold">
+        שלב 1 מתוך 2
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 w-full p-3 sm:p-5 flex flex-col overflow-hidden max-w-7xl mx-auto">
+    <div id="activeViewContainer" class="flex-1 flex flex-col h-full overflow-hidden"></div>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav id="bottomNavBar" class="hidden flex-shrink-0 glass-card border-t border-slate-800 z-40 bg-slate-950/95 backdrop-blur-md">
+    <div class="w-full max-w-7xl mx-auto grid grid-cols-4 py-2.5 text-center text-xs sm:text-sm">
+      <button onclick="switchTab('welcome')" id="navWelcomeBtn" class="flex flex-col items-center gap-1 text-slate-400 hover:text-amber-400 transition">
+        <i data-lucide="home" class="w-6 h-6"></i>
+        <span class="font-bold">פתיחה</span>
+      </button>
+      <button onclick="switchTab('game')" id="navGameBtn" class="flex flex-col items-center gap-1 text-amber-400 font-bold transition">
+        <i data-lucide="list-todo" class="w-6 h-6"></i>
+        <span class="font-bold">משימות</span>
+      </button>
+      <button onclick="switchTab('leaderboard')" id="navLeaderboardBtn" class="flex flex-col items-center gap-1 text-slate-400 hover:text-cyan-400 transition">
+        <i data-lucide="trophy" class="w-6 h-6"></i>
+        <span class="font-bold">מובילים</span>
+      </button>
+      <button onclick="switchTab('gallery')" id="navGalleryBtn" class="flex flex-col items-center gap-1 text-slate-400 hover:text-pink-400 transition">
+        <i data-lucide="image" class="w-6 h-6"></i>
+        <span class="font-bold">גלריה</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Standard Success Modal -->
+  <div id="successModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-6 border border-amber-500/40 shadow-2xl space-y-5 text-center relative overflow-hidden">
+      <div class="w-16 h-16 gold-gradient rounded-full flex items-center justify-center mx-auto text-slate-950 shadow-lg animate-bounce">
+        <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+      </div>
+      <div>
+        <h3 id="modalHeaderTitle" class="text-2xl font-black text-amber-400">תחנה פוצחה בהצלחה!</h3>
+        <p id="modalStationTitle" class="text-slate-200 text-lg font-bold mt-1">שם התחנה</p>
+      </div>
+      <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+        <div class="text-sm text-slate-400">התווספו לצוות שלכם:</div>
+        <div id="modalEarnedPoints" class="text-3xl font-black text-amber-400 mt-1">+100 נקודות</div>
+      </div>
+      <button id="successModalNextBtn" onclick="closeSuccessModal()" class="w-full py-4 rounded-xl gold-gradient text-slate-950 font-black text-base shadow-xl active:scale-95 transition">
+        חזור ללוח המשימות ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- Final Summary Modal -->
+  <div id="finalSummaryModal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-6 border border-amber-500/50 shadow-2xl space-y-5 text-center relative overflow-hidden">
+      <div class="w-20 h-20 gold-gradient rounded-full flex items-center justify-center mx-auto text-slate-950 shadow-xl animate-bounce">
+        <i data-lucide="trophy" class="w-10 h-10"></i>
+      </div>
+      <div>
+        <h3 class="text-2xl font-black text-amber-400">סיימתם את המשחק בהצלחה!</h3>
+        <p class="text-slate-300 text-sm mt-1">חציתם את קו הסיום של מגמת השח"ר!</p>
+      </div>
+      <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+          <span class="text-sm text-slate-400">מיקום הקבוצה:</span>
+          <span id="summaryRank" class="text-xl font-black text-cyan-400">מקום 1 🏆</span>
+        </div>
+        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+          <span class="text-sm text-slate-400">סך ניקוד סופי:</span>
+          <span id="summaryPoints" class="text-xl font-black text-amber-400">2,400 נק'</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-sm text-slate-400">זמן סיום שנרשם:</span>
+          <span id="summaryTime" class="text-base font-bold text-slate-200">20:50:12</span>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <button onclick="closeFinalSummaryModal(); switchTab('leaderboard');" class="w-full py-3.5 rounded-xl gold-gradient text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">
+          צפה בטבלת המובילים המלאה 🏆
+        </button>
+        <button onclick="closeFinalSummaryModal(); switchTab('gallery');" class="w-full py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm border border-slate-700 hover:bg-slate-700 transition">
+          צפה בגלריית התמונות 📸
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Switch Modal -->
+  <div id="teamModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="font-black text-lg text-white flex items-center gap-2">
+          <i data-lucide="users" class="w-5 h-5 text-amber-400"></i>
+          החלפת צוות פעיל
+        </h3>
+        <button onclick="closeTeamModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-300 mb-2">בחר צוות מהרשימה:</label>
+        <div id="teamSelectList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-800"></div>
+        <span class="flex-shrink mx-2 text-xs text-slate-500 uppercase">או צור צוות חדש</span>
+        <div class="flex-grow border-t border-slate-800"></div>
+      </div>
+      <div class="space-y-3">
+        <input type="text" id="modalNewTeamName" placeholder="שם הצוות החדש" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-base text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+        <div class="flex gap-2 text-2xl justify-center py-2 bg-slate-900/50 rounded-xl border border-slate-800">
+          <button type="button" onclick="selectEmoji('🛡️', this)" class="emoji-btn p-2 hover:bg-slate-800 rounded">🛡️</button>
+          <button type="button" onclick="selectEmoji('⚡', this)" class="emoji-btn p-2 hover:bg-slate-800 rounded">⚡</button>
+          <button type="button" onclick="selectEmoji('👑', this)" class="emoji-btn p-2 hover:bg-slate-800 rounded">👑</button>
+          <button type="button" onclick="selectEmoji('🦈', this)" class="emoji-btn p-2 hover:bg-slate-800 rounded">🦈</button>
+          <button type="button" onclick="selectEmoji('🌴', this)" class="emoji-btn p-2 hover:bg-slate-800 rounded">🌴</button>
+        </div>
+        <button onclick="createNewTeamFromModal()" class="w-full py-3 rounded-xl cyan-gradient text-slate-950 font-black text-base shadow-md">
+          צור צוות ועבור אליו
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      databaseURL: "https://eilat-treasure-hunt-default-rtdb.europe-west1.firebasedatabase.app"
+    };
+
+    let db = null;
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    } catch(e) {}
+
+    const MIN_POINTS_FOR_FINISH = 2000;
+
+    const STATIONS = [
+      { id: 1, title: "אום רשרש (דגל הדיו)", lat: 29.5483, lng: 34.9542, radiusMeters: 80, difficulty: "קל", points: 100, clue: "היכן שנסגר המעגל והונף הסמל המאולתר שסימן את סיום המערכה על הנגב. חפשו את האתר שמנציח את הרגע שבו הים פגש את ההיסטוריה.", task: "צלמו תמונה קבוצתית שבה כל חברי הצוות מצדיעים יחד ליד האנדרטה שמנציחה את האירוע." },
+      { id: 2, title: "קניון מול הים - הרחבה הימית", lat: 29.5512, lng: 34.9535, radiusMeters: 70, difficulty: "קל", points: 100, clue: "במפגש שבין חלונות הראווה הנוצצים לקו המים. חפשו את רחבת האבן הרחבה שבה התיירים נחים מול התורנים והמפרשים.", task: "צלמו סלפי קבוצתי על רקע כלי השיט שעוגנים מול הרחבה." },
+      { id: 3, title: "גשר הלגונה (הגשר הנפתח)", lat: 29.5538, lng: 34.9585, radiusMeters: 60, difficulty: "בינוני", points: 250, clue: "מבנה מתכת והנדסה המאפשר למעבר יבשתי להיפתח כדי לתת לתורנים הגבוהים לעבור. עמדו במרכז המעבר המוגבה מעל המים.", task: "צלמו תמונה שבה כל חברי הצוות פורסים ידיים לצדדים כמו כנפי המבנה הנפתח." },
+      { id: 4, title: "כיכר השלום והאנדרטה", lat: 29.5520, lng: 34.9550, radiusMeters: 65, difficulty: "קל", points: 100, clue: "צומת דרכים תיירותי שבו ניצב אלמנט אומנותי המבטא שאיפה לכמיהה אזורית ושקט בין עמים.", task: "צלמו תמונה קבוצתית שבה כולכם יוצרים את סמל ה-V באמצעות האצבעות מול הפסל." },
+      { id: 5, title: "רציף המרינה המרכזי", lat: 29.5550, lng: 34.9602, radiusMeters: 70, difficulty: "בינוני", points: 250, clue: "המקום שבו החבלים מתוחים, מעגני העץ חורקים קלות, ומנועי הטורבו של סירות הטיולים ממתינים לנוסעים.", task: "צלמו תמונה שבה כולכם מחקים מלחים ועומדים בשורה מתוחה על הרציף." },
+      { id: 6, title: "טיילת הרודס", lat: 29.5498, lng: 34.9630, radiusMeters: 75, difficulty: "בינוני", points: 250, clue: "השדרה הרחבה מול המבנים הארכיטקטוניים המפוארים המזכירים ארמונות עתיקים מול קו האופק של הרי אדום.", task: "הצטלמו קבוצתית בתנוחה אריסטוקרטית או מלכותית משעשעת על רקע המבנה." },
+      { id: 7, title: "מתחם חוף הדקל", lat: 29.5465, lng: 34.9510, radiusMeters: 80, difficulty: "קשה", points: 400, clue: "פינה מוצלת במקצת שבה הגזעים הגבוהים והעלים הירוקים נוגעים בקו החול והגלים.", task: "מצאו גזע עץ גבוה, חבקו אותו כולכם יחד וצלמו תמונה קבוצתית." },
+      { id: 8, title: "המזרקה המוזיקלית (פארק אופירה)", lat: 29.5532, lng: 34.9520, radiusMeters: 85, difficulty: "בינוני", points: 250, clue: "המקום שבו המים רוקדים לפי הקצב והאורות נדלקים בערב במרכז המרחב הציבורי הפתוח.", task: "יצרו תנועה קבוצתית של 'סילון מים' קופץ באוויר וצלמו אותה בלחיצה אחת." },
+      { id: 9, title: "ספסל הנוף בטיילת", lat: 29.5525, lng: 34.9570, radiusMeters: 60, difficulty: "קל", points: 100, clue: "נקודת ישיבה מעוצבת בקו הראשון למים, המיועדת להביט ברוגע אל קו האופק והפעילות הימית.", task: "הצטופפו כולכם יחד על משטח ישיבה אחד לציור סלפי קבוצתי צפוף." },
+      { id: 10, title: "כיכר העוגן", lat: 29.5545, lng: 34.9512, radiusMeters: 90, difficulty: "בינוני", points: 250, clue: "אלמנט ברזל כבד משקל מעולם השייט והימאות הניצב במרכז מעגל תנועה בכניסה לאזור התיירות.", task: "צלמו תמונה קבוצתית שבה כולכם מניפים את הידיים לשמיים בתנועת ניצחון." },
+      { id: 11, title: "אנדרטת הצוללת דקר", lat: 29.5510, lng: 34.9560, radiusMeters: 70, difficulty: "קשה", points: 400, clue: "אתר זיכרון שקט המוקדש ללוחמים שירדו למצולות ולא שבו משיטתם בים הפתוח.", task: "נעמדו במבט מכובד ומצדיע לצד לוח הזיכרון והנציחו את הרגע." },
+      { id: 12, title: "גשר האוהבים במרינה", lat: 29.5530, lng: 34.9590, radiusMeters: 60, difficulty: "קל", points: 100, clue: "מעבר רגלי מעל מים המכוסה בנעילות מתכת קטנות שהשאירו עליו זוגות מכל העולם.", task: "צלמו סלפי קבוצתי שבה כל חברי הצוות יוצרים צורה של לב עם הידיים." },
+      { id: 13, title: "רחבת פסל הלוויתן בלגונה", lat: 29.5540, lng: 34.9575, radiusMeters: 65, difficulty: "בינוני", points: 250, clue: "ייצוג אומנותי בולט של היונק הימי הגדול ביותר בעולם העומד סמוך לקו המים.", task: "פתח ידיים לצדדים כמו סנפירים ענקיים וצלמו תמונה קבוצתית משעשעת." },
+      { id: 14, title: "רחבת הכניסה החיצונית לאייס מול", lat: 29.5560, lng: 34.9525, radiusMeters: 80, difficulty: "קשה", points: 400, clue: "המבנה המרכזי שבו הקור והקרח פוגשים את החום האילתי, מתחת לכיפה הענקית.", task: "עמדו בשורה ישרה ובצורת 'חומת מגן' מבצעית מול הרחבה החיצונית." },
+      { id: 15, title: "מתחם הדשא בפארק אופירה", lat: 29.5535, lng: 34.9515, radiusMeters: 75, difficulty: "קל", points: 100, clue: "משטח ירוק, רחב ורך בלב הסביבה העירונית, המנתק אתכם לרגע מהאספלט והאבנים.", task: "בצעו תרגיל מתיחה קבוצתי או תנוחת יוגה משותפת על גבי הירוק." },
+      { id: 16, title: "רציף הסירות המהירות במרינה", lat: 29.5545, lng: 34.9610, radiusMeters: 70, difficulty: "קשה", points: 400, clue: "הנקודה שבה מנועי ה-V8 הפתוחים והמדחפים המהירות ממתינים לחובבי האדרנלין והמהירות.", task: "צלמו תמונה קבוצתית כאילו אתם צוות הפיקוד של סירת פשיטה מהירה." },
+      { id: 17, title: "טיילת המלך שלמה", lat: 29.5490, lng: 34.9620, radiusMeters: 75, difficulty: "בינוני", points: 250, clue: "שדרת הליכה רחבה המקבילה למים, המציעה תצפית פנורמית פתוחה לחלוטין אל הרי המזרח.", task: "הציגו תנוחה דרמטית של 'צפייה לאופק' וצלמו את כל הצוות יחד." },
+      { id: 18, title: "חוף השמש / חוף המפלט", lat: 29.5455, lng: 34.9500, radiusMeters: 80, difficulty: "קשה", points: 400, clue: "הנקודה שבה השביל מגיע ממש עד גרגרי החול הנקיים והמים השקטים של המפרץ.", task: "שבו כולכם במעגל צפוף על החול או געו במים בקו החוף." },
+      { id: 19, title: "כיכר פלמ\"ח", lat: 29.5515, lng: 34.9540, radiusMeters: 65, difficulty: "בינוני", points: 250, clue: "צומת מרכזי המנציח בשמו את החטיבה ההיסטורית שהעלתה את הנגב ואילת על המפה.", task: "נעמדו במבט מכובד ומצדיע לצד לוח הזיכרון והנציחו את הרגע." },
+      { id: 20, title: "🏁 תחנת הסיום הגדולה (רציף הדייגים)", lat: 29.5565, lng: 34.9625, radiusMeters: 85, difficulty: "סיום", points: 0, isFinish: true, hiddenUntilUnlock: true, clue: "היעד הסופי של המסע! השביל הבולט ביותר הנכנס אל עומק המים שנועד לברום את חבטת הגלים.", task: "צלמו תמונה קבוצתית סופית ומנצחת מקצה המבנה כשהים עוטף אתכם מכל הצדדים!" }
+    ];
+
+    function getConcealedStationTitle(station, isDone) {
+      if (isDone) return station.title;
+      if (station.isFinish) return "🏁 יעד הסיום הגדול (מיקום חסוי)";
+      return "תחנה #" + station.id;
+    }
+
+    let state = {
+      demoMode: false,
+      isGameStarted: false,
+      hasReadInstructions: false,
+      instructionsProgress: 0,
+      currentTeamId: null,
+      currentTab: 'welcome',
+      filterCategory: 'all',
+      filterDifficulty: 'all',
+      pendingStationId: null,
+      focusStationIdOnNextRender: null,
+      userLocation: null,
+      selectedEmoji: '🛡️',
+      currentStationIndex: 0,
+      teams: [
+        { id: 1, name: "צוות אוקטן", emoji: "⚡", points: 0, completedStations: [], finishedTimestamp: null, milestoneShown: false },
+        { id: 2, name: "פלוטוגן מרכבה", emoji: "🛡️", points: 0, completedStations: [], finishedTimestamp: null, milestoneShown: false },
+        { id: 3, name: "סיירת השח\"ר", emoji: "👑", points: 0, completedStations: [], finishedTimestamp: null, milestoneShown: false }
+      ],
+      gallery: []
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadLocalState();
+      initFirebaseSync();
+
+      if (!state.hasReadInstructions) {
+        state.currentTab = 'welcome';
+        state.isGameStarted = false;
+      } else if (!state.isGameStarted || !state.currentTeamId) {
+        state.currentTab = 'teamSetup';
+      }
+
+      renderApp();
+      startLocationTracking();
+    });
+
+    function saveLocalState() {
+      localStorage.setItem('eilat_hunt_freeroam_v13', JSON.stringify({
+        currentTeamId: state.currentTeamId,
+        demoMode: state.demoMode,
+        isGameStarted: state.isGameStarted,
+        hasReadInstructions: state.hasReadInstructions
+      }));
+    }
+
+    function loadLocalState() {
+      const saved = localStorage.getItem('eilat_hunt_freeroam_v13');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          state.hasReadInstructions = Boolean(parsed.hasReadInstructions);
+          state.demoMode = Boolean(parsed.demoMode);
+          state.currentTeamId = parsed.currentTeamId || null;
+          state.isGameStarted = Boolean(parsed.isGameStarted && parsed.currentTeamId && state.hasReadInstructions);
+          if (state.hasReadInstructions) state.instructionsProgress = 100;
+        } catch (e) {}
+      }
+    }
+
+    function initFirebaseSync() {
+      if (!db) return;
+      db.ref('teams_freeroam_v9').on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (val) { state.teams = Object.values(val); renderApp(); }
+        else { state.teams.forEach(t => db.ref('teams_freeroam_v9/' + t.id).set(t)); }
+      });
+
+      db.ref('gallery_freeroam_v9').on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (val) { state.gallery = Object.values(val).sort((a,b) => b.id - a.id); renderApp(); }
+      });
+    }
+
+    function pushTeamState(team) { if (db) db.ref('teams_freeroam_v9/' + team.id).set(team); }
+    function pushGalleryItem(item) { if (db) db.ref('gallery_freeroam_v9/' + item.id).set(item); }
+
+    function openFinishStationClueDirectly() {
+      state.filterCategory = 'all';
+      state.filterDifficulty = 'סיום';
+      state.focusStationIdOnNextRender = 20;
+      switchTab('game');
+    }
+
+    function closeFinalSummaryModal() {
+      document.getElementById('finalSummaryModal').classList.add('hidden');
+    }
+
+    function evaluateInstructionsScroll() {
+      const box = document.getElementById('instructionsScrollBox');
+      if (!box) return;
+
+      const maxScroll = box.scrollHeight - box.clientHeight;
+      let pct = 100;
+      if (maxScroll > 4) {
+        pct = Math.min(100, Math.max(0, Math.round((box.scrollTop / maxScroll) * 100)));
+      }
+      state.instructionsProgress = Math.max(state.instructionsProgress, pct);
+
+      const reachedBottom = maxScroll <= 4 || (box.scrollTop + box.clientHeight >= box.scrollHeight - 16);
+      if (reachedBottom && !state.hasReadInstructions) {
+        state.hasReadInstructions = true;
+        state.instructionsProgress = 100;
+        saveLocalState();
+        updateInstructionsUnlockUI();
+      } else {
+        updateInstructionsProgressLabel();
+      }
+    }
+
+    function updateInstructionsProgressLabel() {
+      const statusEl = document.getElementById('instructionsReadStatus');
+      if (statusEl && !state.hasReadInstructions) {
+        statusEl.textContent = `גללו עד סוף ההוראות לפתיחת בחירת הצוות (${state.instructionsProgress}%)`;
+      }
+    }
+
+    function updateInstructionsUnlockUI() {
+      const btn = document.getElementById('proceedTeamSetupBtn');
+      const statusEl = document.getElementById('instructionsReadStatus');
+      if (btn && state.hasReadInstructions) {
+        btn.disabled = false;
+        btn.className = "w-full py-3.5 sm:py-4 rounded-2xl gold-gradient text-slate-950 font-black text-dynamic-btn flex items-center justify-center gap-2 shadow-xl shadow-amber-500/20 active:scale-95 transition cursor-pointer";
+        btn.innerHTML = `<i data-lucide="users" class="w-6 h-6"></i> סיימתי לקרוא • המשך לבחירת צוות ➔`;
+        lucide.createIcons();
+      }
+      if (statusEl && state.hasReadInstructions) {
+        statusEl.textContent = "ההוראות נקראו עד הסוף — ניתן לעבור לבחירת צוות";
+        statusEl.className = "text-xs sm:text-sm text-emerald-400 font-bold text-center";
+      }
+    }
+
+    function proceedToTeamSetup() {
+      if (!state.hasReadInstructions) {
+        alert("יש לגלול ולקרוא את כל ההוראות עד הסוף לפני בחירת צוות.");
+        return;
+      }
+      state.currentTab = 'teamSetup';
+      renderApp();
+    }
+
+    function confirmStartGame() {
+      if (!state.hasReadInstructions) {
+        state.currentTab = 'welcome';
+        renderApp();
+        return;
+      }
+      if (!state.currentTeamId) {
+        alert("נא לבחור צוות קיים או ליצור צוות חדש לפני תחילת המשחק.");
+        return;
+      }
+      state.isGameStarted = true;
+      saveLocalState();
+      switchTab('game');
+    }
+
+    function switchTab(tabName) {
+      if (!state.hasReadInstructions && tabName !== 'welcome') {
+        state.currentTab = 'welcome';
+        renderApp();
+        return;
+      }
+
+      if (!state.isGameStarted && tabName !== 'welcome' && tabName !== 'teamSetup') {
+        state.currentTab = 'teamSetup';
+        renderApp();
+        return;
+      }
+
+      state.currentTab = tabName;
+      ['welcome', 'game', 'leaderboard', 'gallery'].forEach(t => {
+        const btn = document.getElementById(`nav${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
+        if (btn) {
+          btn.className = t === tabName ? "flex flex-col items-center gap-1 text-amber-400 font-bold transition" : "flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition";
+        }
+      });
+      renderApp();
+    }
+
+    function updateChromeVisibility() {
+      const bottomNav = document.getElementById('bottomNavBar');
+      const teamBadge = document.getElementById('teamHeaderBadge');
+      const stepBadge = document.getElementById('onboardingStepBadge');
+
+      if (state.isGameStarted && state.hasReadInstructions && state.currentTeamId) {
+        bottomNav.classList.remove('hidden');
+        teamBadge.classList.remove('hidden');
+        stepBadge.classList.add('hidden');
+      } else {
+        bottomNav.classList.add('hidden');
+        teamBadge.classList.add('hidden');
+        stepBadge.classList.remove('hidden');
+        stepBadge.textContent = state.currentTab === 'teamSetup' ? 'שלב 2 מתוך 2 • בחירת צוות' : 'שלב 1 מתוך 2 • קריאת הוראות';
+      }
+    }
+
+    function renderApp() {
+      if (!state.hasReadInstructions && state.currentTab !== 'welcome') {
+        state.currentTab = 'welcome';
+      }
+
+      updateChromeVisibility();
+
+      const currentTeam = getActiveTeam();
+      document.getElementById('headerTeamName').textContent = currentTeam ? currentTeam.name : 'בחר צוות';
+      document.getElementById('headerTeamIcon').textContent = currentTeam ? currentTeam.emoji : '🚩';
+
+      const container = document.getElementById('activeViewContainer');
+      if (state.currentTab === 'welcome') {
+        container.innerHTML = renderWelcomeScreenHTML();
+        requestAnimationFrame(() => evaluateInstructionsScroll());
+      } else if (state.currentTab === 'teamSetup') {
+        container.innerHTML = renderTeamSetupScreenHTML();
+      } else if (state.currentTab === 'leaderboard') {
+        container.innerHTML = renderLeaderboardHTML();
+      } else if (state.currentTab === 'gallery') {
+        container.innerHTML = renderGalleryHTML();
+      } else {
+        container.innerHTML = renderGameScreenHTML(currentTeam);
+        if (state.focusStationIdOnNextRender) {
+          const targetId = state.focusStationIdOnNextRender;
+          state.focusStationIdOnNextRender = null;
+          requestAnimationFrame(() => {
+            const slider = document.getElementById('stationSlider');
+            const filtered = getFilteredStations();
+            const idx = filtered.findIndex(s => s.id === targetId);
+            if (slider && idx >= 0) {
+              slider.scrollTo({ left: idx * slider.clientWidth, behavior: 'smooth' });
+            }
+          });
+        }
+      }
+
+      lucide.createIcons();
+    }
+
+    function getActiveTeam() {
+      if (!state.currentTeamId) return null;
+      return state.teams.find(t => t.id === state.currentTeamId) || null;
+    }
+
+    function getFilteredStations() {
+      const team = getActiveTeam();
+      const isFinishUnlocked = team && team.points >= MIN_POINTS_FOR_FINISH;
+
+      let stations = STATIONS.filter(s => {
+        if (s.isFinish && !isFinishUnlocked) return false;
+        return true;
+      });
+
+      if (state.filterCategory === 'open') {
+        stations = stations.filter(s => !team.completedStations.includes(s.id));
+      } else if (state.filterCategory === 'completed') {
+        stations = stations.filter(s => team.completedStations.includes(s.id));
+      }
+
+      if (state.filterDifficulty !== 'all') {
+        stations = stations.filter(s => s.difficulty === state.filterDifficulty);
+      }
+
+      return stations;
+    }
+
+    function renderWelcomeScreenHTML() {
+      const canProceed = state.hasReadInstructions;
+
+      return `
+        <div class="glass-card rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between h-full border-amber-500/30 relative overflow-hidden">
+          
+          <div class="text-center pb-2 border-b border-slate-800/80 flex-shrink-0">
+            <h2 class="text-dynamic-title font-black text-white leading-tight">
+              הוראות משחק: <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500">חפש את המטמון באילת</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">מגמת השח"ר • יש לקרוא עד הסוף לפני בחירת צוות</p>
+          </div>
+
+          <div id="instructionsScrollBox" onscroll="evaluateInstructionsScroll()" class="flex-1 overflow-y-auto custom-scroll py-3 px-1 space-y-3 text-right">
+            
+            <div id="introVideoSlot" class="hidden bg-slate-950 rounded-2xl overflow-hidden border border-amber-500/30"></div>
+
+            <div class="bg-slate-900/90 rounded-2xl p-3.5 border border-amber-500/20 space-y-1">
+              <div class="text-dynamic-sub font-black text-amber-400 flex items-center gap-2">
+                <i data-lucide="target" class="w-5 h-5"></i>
+                מטרת המשחק
+              </div>
+              <p class="text-dynamic-body text-slate-200 leading-relaxed">
+                לצבור לפחות <strong class="text-amber-300">2,000 נקודות</strong> באמצעות פיצוח תחנות ברחבי העיר אילת, לפתוח את <strong class="text-cyan-400">תחנת הסיום הגדולה</strong> (תחנה 20), ולהגיע אליה ראשונים כדי לנצח בתחרות.
+              </p>
+            </div>
+
+            <div class="bg-slate-900/90 rounded-2xl p-3.5 border border-slate-800 space-y-1.5">
+              <div class="text-dynamic-sub font-black text-cyan-400 flex items-center gap-2">
+                <i data-lucide="play-circle" class="w-5 h-5"></i>
+                איך מתחילים? (התארגנות ורישום)
+              </div>
+              <ol class="text-dynamic-body text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+                <li><strong class="text-white">סיום קריאה ובחירת צוות:</strong> רק לאחר קריאת ההוראות עד תומן ייפתח שלב בחירת שם הצוות והתחלת המשחק.</li>
+                <li><strong class="text-white">שירותי מיקום (GPS):</strong> ודאו ששירותי המיקום במכשיר מופעלים ומאושרים לדפדפן לצורך אימות הגעה פיזית לתחנות.</li>
+              </ol>
+            </div>
+
+            <div class="bg-slate-900/90 rounded-2xl p-3.5 border border-slate-800 space-y-2">
+              <div class="text-dynamic-sub font-black text-amber-400 flex items-center gap-2">
+                <i data-lucide="compass" class="w-5 h-5"></i>
+                מהלך המשחק וחוקים טקטיים
+              </div>
+              <ul class="text-dynamic-body text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
+                <li><strong class="text-white">בחירה חופשית ודפדוף:</strong> אין סדר מחייב בין התחנות. החליקו ימינה ושמאלה (Swipe) כדי לדפדף בין המשימות, או סננו לפי סטטוס ורמת קושי.</li>
+                <li>
+                  <strong class="text-white">רמות קושי וניקוד:</strong><br>
+                  <span class="inline-block mt-1">
+                    🟢 <span class="text-emerald-400 font-bold">קל: 100 נק'</span> &nbsp;|&nbsp; 
+                    🟡 <span class="text-amber-400 font-bold">בינוני: 250 נק'</span> &nbsp;|&nbsp; 
+                    🔴 <span class="text-rose-400 font-bold">קשה: 400 נק'</span>
+                  </span>
+                </li>
+                <li>
+                  <strong class="text-white">פיצוח תחנה ואימות:</strong> קראו את הרמז, הגיעו ליעד, בצעו יחד את המשימה הקבוצתית ולחצו על <strong class="text-amber-300">"הגענו! אמת הגעה וצלם תמונה"</strong>. עם אישור התמונה, הניקוד יתווסף והתמונה תפורסם בגלריה.
+                </li>
+              </ul>
+            </div>
+
+            <div class="bg-slate-900/90 rounded-2xl p-3.5 border border-slate-800 space-y-1.5">
+              <div class="text-dynamic-sub font-black text-emerald-400 flex items-center gap-2">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+                סיום המשחק וניצחון
+              </div>
+              <ul class="text-dynamic-body text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li><strong class="text-white">פתיחת קו הסיום:</strong> תחנה 20 מוסתרת בתחילת המשחק ונפתחת אוטומטית עם צבירת <strong class="text-cyan-400">2,000 נקודות</strong>.</li>
+                <li><strong class="text-white">עצירת השעון ושובר שוויון:</strong> רוצו לנקודת הסיום וצלמו תמונה סופית. במקרה של שוויון נקודות, הקבוצה שהגיעה ראשונה לקו הסיום תנצח.</li>
+              </ul>
+            </div>
+
+            <div class="bg-amber-500/10 rounded-2xl p-3 border border-amber-500/30 flex justify-between items-center">
+              <div class="flex items-center gap-2 text-amber-300 text-xs sm:text-sm font-bold">
+                <i data-lucide="flask-conical" class="w-5 h-5"></i>
+                <span>מצב ניסוי (ללא בדיקת GPS):</span>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="demoModeToggle" ${state.demoMode ? 'checked' : ''} onchange="toggleDemoMode()" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+
+          </div>
+
+          <div class="pt-2 flex-shrink-0 space-y-2">
+            <div id="instructionsReadStatus" class="${canProceed ? 'text-xs sm:text-sm text-emerald-400 font-bold text-center' : 'text-xs sm:text-sm text-amber-300 font-bold text-center'}">
+              ${canProceed ? 'ההוראות נקראו עד הסוף — ניתן לעבור לבחירת צוות' : `גללו עד סוף ההוראות לפתיחת בחירת הצוות (${state.instructionsProgress}%)`}
+            </div>
+            ${state.isGameStarted ? `
+              <button onclick="switchTab('game')" class="w-full py-3.5 sm:py-4 rounded-2xl gold-gradient text-slate-950 font-black text-dynamic-btn flex items-center justify-center gap-2 shadow-xl shadow-amber-500/20 active:scale-95 transition">
+                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                חזור ללוח המשימות
+              </button>
+            ` : `
+              <button id="proceedTeamSetupBtn" ${canProceed ? '' : 'disabled'} onclick="proceedToTeamSetup()" class="w-full py-3.5 sm:py-4 rounded-2xl ${canProceed ? 'gold-gradient text-slate-950 shadow-xl shadow-amber-500/20 active:scale-95 cursor-pointer' : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'} font-black text-dynamic-btn flex items-center justify-center gap-2 transition">
+                <i data-lucide="${canProceed ? 'users' : 'lock'}" class="w-6 h-6"></i>
+                ${canProceed ? 'סיימתי לקרוא • המשך לבחירת צוות ➔' : 'קראו עד סוף ההוראות לפתיחת בחירת צוות'}
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeamSetupScreenHTML() {
+      if (!state.hasReadInstructions) {
+        return renderWelcomeScreenHTML();
+      }
+      const selectedTeam = getActiveTeam();
+
+      return `
+        <div class="glass-card rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between h-full border-cyan-500/30 relative overflow-hidden">
+          
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800 flex-shrink-0">
+            <div>
+              <h2 class="text-dynamic-title font-black text-white leading-tight flex items-center gap-2">
+                <i data-lucide="users" class="w-7 h-7 text-amber-400"></i>
+                בחירת צוות והתחלת משחק
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5">ההוראות נקראו • בחרו צוות והתחילו את המשחק</p>
+            </div>
+            <button onclick="switchTab('welcome')" class="px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs sm:text-sm text-slate-300 font-bold hover:bg-slate-700 transition flex items-center gap-1">
+              <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i>
+              הוראות
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto custom-scroll py-4 px-1 space-y-5">
+            
+            <div class="space-y-2.5">
+              <label class="block text-dynamic-sub font-black text-amber-300">1. בחרו צוות קיים מהרשימה:</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${state.teams.map(t => {
+                  const isSelected = t.id === state.currentTeamId;
+                  return `
+                    <button type="button" onclick="selectSetupTeam(${t.id})" class="w-full text-right p-4 rounded-2xl border-2 transition flex justify-between items-center ${isSelected ? 'bg-amber-500/20 border-amber-400 text-white shadow-lg shadow-amber-500/10' : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600'}">
+                      <div class="flex items-center gap-3">
+                        <span class="text-2xl sm:text-3xl">${t.emoji}</span>
+                        <div>
+                          <div class="font-black text-base sm:text-lg ${isSelected ? 'text-amber-300' : 'text-slate-100'}">${t.name}</div>
+                          <div class="text-xs text-slate-400">${t.points} נק' • ${(t.completedStations || []).length} תחנות</div>
+                        </div>
+                      </div>
+                      <div class="w-6 h-6 rounded-full flex items-center justify-center border ${isSelected ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-600'}">
+                        ${isSelected ? '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>' : ''}
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="relative flex py-1 items-center">
+              <div class="flex-grow border-t border-slate-800"></div>
+              <span class="flex-shrink mx-3 text-xs sm:text-sm text-slate-400 font-bold">או צרו צוות חדש</span>
+              <div class="flex-grow border-t border-slate-800"></div>
+            </div>
+
+            <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 space-y-3">
+              <label class="block text-dynamic-sub font-black text-cyan-400">2. רישום צוות חדש:</label>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="setupNewTeamName" placeholder="הקלידו שם צוות (למשל: סיירת טנקים)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-base sm:text-lg text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
+                <div class="flex gap-1.5 text-2xl justify-center items-center bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
+                  <button type="button" onclick="selectEmoji('🛡️', this)" class="emoji-btn p-1.5 rounded-lg ${state.selectedEmoji === '🛡️' ? 'bg-amber-500/30 border border-amber-400' : 'hover:bg-slate-800'}">🛡️</button>
+                  <button type="button" onclick="selectEmoji('⚡', this)" class="emoji-btn p-1.5 rounded-lg ${state.selectedEmoji === '⚡' ? 'bg-amber-500/30 border border-amber-400' : 'hover:bg-slate-800'}">⚡</button>
+                  <button type="button" onclick="selectEmoji('👑', this)" class="emoji-btn p-1.5 rounded-lg ${state.selectedEmoji === '👑' ? 'bg-amber-500/30 border border-amber-400' : 'hover:bg-slate-800'}">👑</button>
+                  <button type="button" onclick="selectEmoji('🦈', this)" class="emoji-btn p-1.5 rounded-lg ${state.selectedEmoji === '🦈' ? 'bg-amber-500/30 border border-amber-400' : 'hover:bg-slate-800'}">🦈</button>
+                  <button type="button" onclick="selectEmoji('🌴', this)" class="emoji-btn p-1.5 rounded-lg ${state.selectedEmoji === '🌴' ? 'bg-amber-500/30 border border-amber-400' : 'hover:bg-slate-800'}">🌴</button>
+                </div>
+              </div>
+              <button type="button" onclick="createNewTeamOnSetup()" class="w-full py-3 rounded-xl cyan-gradient text-slate-950 font-black text-sm sm:text-base shadow-md active:scale-95 transition">
+                + הוסף ובחר בצוות החדש
+              </button>
+            </div>
+
+          </div>
+
+          <div class="pt-3 border-t border-slate-800 flex-shrink-0 space-y-2">
+            ${selectedTeam ? `
+              <div class="text-center text-xs sm:text-sm text-emerald-400 font-bold">
+                הצוות הנבחר: <span class="text-white">${selectedTeam.emoji} ${selectedTeam.name}</span>
+              </div>
+              <button onclick="confirmStartGame()" class="w-full py-4 rounded-2xl gold-gradient text-slate-950 font-black text-dynamic-btn flex items-center justify-center gap-2 shadow-xl shadow-amber-500/25 active:scale-95 transition">
+                <i data-lucide="rocket" class="w-6 h-6"></i>
+                התחל משחק עם ${selectedTeam.name}! 🚀
+              </button>
+            ` : `
+              <button disabled class="w-full py-4 rounded-2xl bg-slate-800 text-slate-500 font-black text-dynamic-btn flex items-center justify-center gap-2 cursor-not-allowed border border-slate-700">
+                <i data-lucide="lock" class="w-5 h-5"></i>
+                בחרו צוות למעלה כדי להתחיל במשחק
+              </button>
+            `}
+          </div>
+
+        </div>
+      `;
+    }
+
+    function selectSetupTeam(teamId) {
+      state.currentTeamId = teamId;
+      saveLocalState();
+      renderApp();
+    }
+
+    function createNewTeamOnSetup() {
+      const nameInput = document.getElementById('setupNewTeamName');
+      const name = nameInput.value.trim();
+      if (!name) { alert("נא להזין שם לצוות החדש"); return; }
+
+      const newTeam = {
+        id: Date.now(),
+        name: name,
+        emoji: state.selectedEmoji || '🛡️',
+        points: 0,
+        completedStations: [],
+        finishedTimestamp: null,
+        milestoneShown: false
+      };
+
+      state.teams.push(newTeam);
+      state.currentTeamId = newTeam.id;
+      nameInput.value = '';
+
+      pushTeamState(newTeam);
+      saveLocalState();
+      renderApp();
+    }
+
+    function renderGameScreenHTML(team) {
+      if (!team) return `<div class="text-center py-12 text-slate-400">נא לבחור צוות</div>`;
+      if (!team.completedStations) team.completedStations = [];
+
+      const filteredStations = getFilteredStations();
+      const isFinishUnlocked = team.points >= MIN_POINTS_FOR_FINISH;
+      const completedCount = team.completedStations.filter(id => id !== 20).length;
+      const totalRegularStations = STATIONS.length - 1;
+
+      return `
+        <div class="flex flex-col h-full space-y-3 overflow-hidden">
+          
+          <div class="flex-shrink-0 glass-card rounded-2xl p-3 border-amber-500/30 flex justify-between items-center">
+            <div>
+              <div class="text-xs text-slate-400 font-bold">הניקוד של הצוות:</div>
+              <div class="text-xl sm:text-2xl font-black text-amber-400">${team.points} <span class="text-xs font-normal text-slate-300">נקודות</span></div>
+            </div>
+            <div class="text-left">
+              <div class="text-xs text-slate-400 font-bold">התקדמות במסלול:</div>
+              <div class="text-sm sm:text-base font-black text-cyan-400">${completedCount} / ${totalRegularStations} תחנות</div>
+            </div>
+          </div>
+
+          <div class="flex-shrink-0 grid grid-cols-3 gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800 text-xs sm:text-sm text-center font-bold">
+            <button onclick="setFilterCategory('all')" class="py-1.5 rounded-lg transition ${state.filterCategory === 'all' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}">
+              הכל (${STATIONS.length - (isFinishUnlocked ? 0 : 1)})
+            </button>
+            <button onclick="setFilterCategory('open')" class="py-1.5 rounded-lg transition ${state.filterCategory === 'open' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}">
+              פתוחות
+            </button>
+            <button onclick="setFilterCategory('completed')" class="py-1.5 rounded-lg transition ${state.filterCategory === 'completed' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}">
+              בוצעו
+            </button>
+          </div>
+
+          <div class="flex-shrink-0 space-y-1">
+            <div class="text-xs font-bold text-slate-400 px-1">סינון לפי דרגת קושי:</div>
+            <div class="flex gap-2 overflow-x-auto pb-1 text-xs sm:text-sm font-bold">
+              <button onclick="setFilterDifficulty('all')" class="px-3 py-1.5 rounded-xl border whitespace-nowrap transition ${state.filterDifficulty === 'all' ? 'bg-slate-200 text-slate-950 border-white' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'}">
+                הכל
+              </button>
+              <button onclick="setFilterDifficulty('קל')" class="px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition ${state.filterDifficulty === 'קל' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-emerald-950/40 text-emerald-400 border-emerald-500/30'}">
+                🟢 קל (100)
+              </button>
+              <button onclick="setFilterDifficulty('בינוני')" class="px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition ${state.filterDifficulty === 'בינוני' ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-amber-950/40 text-amber-400 border-amber-500/30'}">
+                🟡 בינוני (250)
+              </button>
+              <button onclick="setFilterDifficulty('קשה')" class="px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition ${state.filterDifficulty === 'קשה' ? 'bg-rose-500 text-white border-rose-400' : 'bg-rose-950/40 text-rose-400 border-rose-500/30'}">
+                🔴 קשה (400)
+              </button>
+              ${isFinishUnlocked ? `
+                <button onclick="setFilterDifficulty('סיום')" class="px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition ${state.filterDifficulty === 'סיום' ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-cyan-950/40 text-cyan-400 border-cyan-500/30'}">
+                  🏁 סיום
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="flex-1 relative overflow-hidden flex flex-col">
+            ${filteredStations.length === 0 ? `
+              <div class="flex-1 flex items-center justify-center text-center p-6 text-slate-500 text-sm bg-slate-900/50 rounded-2xl border border-slate-800">
+                לא נמצאו תחנות העונות לקריטריוני הסינון שנבחרו.
+              </div>
+            ` : `
+              <div id="stationSlider" class="slider-container flex-1 flex overflow-x-auto snap-x snap-mandatory scroll-smooth h-full" onscroll="handleSliderScroll(event)">
+                ${filteredStations.map((station, index) => {
+                  const isDone = team.completedStations.includes(station.id);
+
+                  let diffBadgeClass = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+                  if (station.difficulty === "בינוני") diffBadgeClass = "bg-amber-500/20 text-amber-300 border-amber-500/40";
+                  if (station.difficulty === "קשה") diffBadgeClass = "bg-rose-500/20 text-rose-300 border-rose-500/40";
+                  if (station.difficulty === "סיום") diffBadgeClass = "bg-cyan-500/20 text-cyan-300 border-cyan-500/40";
+
+                  const displayTitle = getConcealedStationTitle(station, isDone);
+
+                  return `
+                    <div class="w-full flex-shrink-0 snap-center h-full flex flex-col px-1">
+                      <div class="glass-card rounded-3xl p-5 sm:p-7 border ${isDone ? 'border-emerald-500/50 bg-emerald-950/20' : (station.isFinish ? 'border-cyan-500/60 bg-cyan-950/20' : 'border-slate-800')} flex-1 flex flex-col justify-between shadow-2xl overflow-y-auto">
+                        
+                        <div class="space-y-4">
+                          <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                            <div class="flex items-center gap-3">
+                              <span class="w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg ${isDone ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-amber-400 border border-amber-500/40'}">
+                                ${station.id}
+                              </span>
+                              <h3 class="font-black text-dynamic-title text-slate-100">${displayTitle}</h3>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                              <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-black border ${diffBadgeClass}">
+                                ${station.difficulty}
+                              </span>
+                              <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-black ${isDone ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'}">
+                                ${station.isFinish ? 'סיום' : '+' + station.points + " נק'"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div class="bg-slate-900/90 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-1.5">
+                            <div class="text-dynamic-sub font-bold text-amber-300 flex items-center gap-2">
+                              <i data-lucide="key" class="w-5 h-5"></i>
+                              הרמז למיקום:
+                            </div>
+                            <p class="text-dynamic-body text-slate-100 leading-relaxed font-semibold">${station.clue}</p>
+                          </div>
+
+                          <div class="bg-slate-800/60 p-4 sm:p-5 rounded-2xl border border-slate-700/60 space-y-1.5">
+                            <div class="text-dynamic-sub font-bold text-cyan-400 flex items-center gap-2">
+                              <i data-lucide="check-square" class="w-5 h-5"></i>
+                              המשימה ביעד:
+                            </div>
+                            <p class="text-dynamic-body text-slate-200 leading-relaxed font-medium">${station.task}</p>
+                          </div>
+                        </div>
+
+                        <div class="pt-4 space-y-2">
+                          ${isDone ? `
+                            <div class="w-full py-4 rounded-2xl bg-emerald-500/20 text-emerald-300 font-bold text-dynamic-btn text-center border border-emerald-500/40 flex items-center justify-center gap-2">
+                              <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                              ${station.isFinish ? 'הגעתם לקו הסיום בהצלחה!' : 'המשימה בוצעה בהצלחה!'}
+                            </div>
+                          ` : `
+                            <button onclick="triggerStationVerify(${station.id})" class="w-full py-4 rounded-2xl ${station.isFinish ? 'cyan-gradient' : 'gold-gradient'} text-slate-950 font-black text-dynamic-btn flex items-center justify-center gap-2 shadow-xl active:scale-95 transition">
+                              <i data-lucide="camera" class="w-6 h-6"></i>
+                              ${station.isFinish ? 'הגענו לקו הסיום! אמת הגעה וצלם' : 'הגענו! אמת הגעה וצלם תמונה'}
+                            </button>
+                          `}
+
+                          <div class="flex justify-between items-center text-xs sm:text-sm text-slate-400 px-1">
+                            <span>⬅ החלק שמאלה הקודם</span>
+                            <span class="font-extrabold text-amber-400">${index + 1} / ${filteredStations.length}</span>
+                            <span>החלק ימינה הבא ➡</span>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+        </div>
+      `;
+    }
+
+    function setFilterCategory(cat) {
+      state.filterCategory = cat;
+      renderApp();
+    }
+
+    function setFilterDifficulty(diff) {
+      state.filterDifficulty = diff;
+      renderApp();
+    }
+
+    function toggleDemoMode() {
+      const toggle = document.getElementById('demoModeToggle');
+      if (toggle) {
+        state.demoMode = toggle.checked;
+        saveLocalState();
+      }
+    }
+
+    function handleSliderScroll(event) {
+      const slider = event.target;
+      const cardWidth = slider.clientWidth;
+      if (cardWidth > 0) {
+        state.currentStationIndex = Math.round(slider.scrollLeft / cardWidth);
+      }
+    }
+
+    function triggerStationVerify(stationId) {
+      const team = getActiveTeam();
+      if (!team) { switchTab('teamSetup'); return; }
+
+      const targetStation = STATIONS.find(s => s.id === stationId);
+      state.pendingStationId = stationId;
+
+      if (!state.demoMode) {
+        if (!state.userLocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+              verifyLocationAndProceed(team, targetStation);
+            },
+            () => alert("לא ניתן לאמת מיקום GPS. וודא שאישרת שירותי מיקום בדפדפן, או הפעל מצב ניסוי במסך הפתיחה."),
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+          return;
+        }
+        verifyLocationAndProceed(team, targetStation);
+      } else {
+        document.getElementById('photoInputGlobal').click();
+      }
+    }
+
+    function verifyLocationAndProceed(team, targetStation) {
+      const dist = calculateDistanceMeters(state.userLocation.lat, state.userLocation.lng, targetStation.lat, targetStation.lng);
+      if (dist > targetStation.radiusMeters) {
+        alert("אתם לא במקום הנכון לפי ה-GPS! נסו שנית.");
+        return;
+      }
+      document.getElementById('photoInputGlobal').click();
+    }
+
+    function handlePhotoUploadGlobal(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) { completeStationFreeRoam(e.target.result); };
+      reader.readAsDataURL(file);
+    }
+
+    function completeStationFreeRoam(imageUrl) {
+      const team = getActiveTeam();
+      const station = STATIONS.find(s => s.id === state.pendingStationId);
+      if (!station) return;
+
+      const prevPoints = team.points;
+
+      if (!team.completedStations.includes(station.id)) {
+        team.completedStations.push(station.id);
+        if (!station.isFinish) {
+          team.points += station.points;
+        } else {
+          team.finishedTimestamp = Date.now();
+        }
+      }
+
+      const justUnlockedFinish = !station.isFinish && prevPoints < MIN_POINTS_FOR_FINISH && team.points >= MIN_POINTS_FOR_FINISH && !team.completedStations.includes(20);
+
+      const newPhoto = {
+        id: Date.now(),
+        teamName: team.name,
+        teamEmoji: team.emoji,
+        stationTitle: station.title,
+        imageUrl: imageUrl,
+        timestamp: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      state.gallery.unshift(newPhoto);
+      pushGalleryItem(newPhoto);
+      pushTeamState(team);
+
+      confetti({ particleCount: 160, spread: 100, origin: { y: 0.6 } });
+
+      if (station.isFinish) {
+        const sorted = [...state.teams].sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          if (a.finishedTimestamp && b.finishedTimestamp) return a.finishedTimestamp - b.finishedTimestamp;
+          if (a.finishedTimestamp) return -1;
+          if (b.finishedTimestamp) return 1;
+          return 0;
+        });
+
+        const rankIndex = sorted.findIndex(t => t.id === team.id);
+        const rankDisplay = rankIndex >= 0 ? `מקום ${rankIndex + 1} 🏆` : "סיימתם! 🏆";
+        const finishDate = new Date(team.finishedTimestamp || Date.now());
+        const timeStr = finishDate.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        document.getElementById('summaryRank').textContent = rankDisplay;
+        document.getElementById('summaryPoints').textContent = `${team.points} נק'`;
+        document.getElementById('summaryTime').textContent = timeStr;
+
+        document.getElementById('finalSummaryModal').classList.remove('hidden');
+      } else if (justUnlockedFinish) {
+        openFinishStationClueDirectly();
+      } else {
+        document.getElementById('modalHeaderTitle').textContent = "תחנה פוצחה בהצלחה!";
+        document.getElementById('modalStationTitle').textContent = station.title;
+        document.getElementById('modalEarnedPoints').textContent = `+${station.points} נקודות`;
+
+        document.getElementById('successModal').classList.remove('hidden');
+      }
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('successModal').classList.add('hidden');
+      renderApp();
+    }
+
+    function renderLeaderboardHTML() {
+      const sorted = [...state.teams].sort((a, b) => {
+        if (b.points !== a.points) return b.points - a.points;
+        if (a.finishedTimestamp && b.finishedTimestamp) return a.finishedTimestamp - b.finishedTimestamp;
+        if (a.finishedTimestamp) return -1;
+        if (b.finishedTimestamp) return 1;
+        return 0;
+      });
+
+      return `
+        <div class="glass-card rounded-3xl p-5 shadow-2xl flex-1 space-y-4 overflow-y-auto custom-scroll">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="font-black text-lg sm:text-xl text-slate-100 flex items-center gap-2">
+                <i data-lucide="trophy" class="w-6 h-6 text-amber-400"></i>
+                טבלת מובילים • מגמת השח"ר
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400">דירוג מבוסס נקודות וזמן הגעה לקו הסיום • יעד הסיום: ${MIN_POINTS_FOR_FINISH} נק'</p>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${sorted.map((team, rank) => {
+              const isCurrent = team.id === state.currentTeamId;
+              const count = team.completedStations ? team.completedStations.filter(id => id !== 20).length : 0;
+              const isFinished = team.completedStations && team.completedStations.includes(20);
+              const scorePct = Math.min(100, Math.max(0, Math.round((team.points / MIN_POINTS_FOR_FINISH) * 100)));
+              
+              let timeStr = "";
+              if (team.finishedTimestamp) {
+                const finishDate = new Date(team.finishedTimestamp);
+                timeStr = finishDate.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+              }
+
+              return `
+                <div class="p-4 rounded-2xl ${isCurrent ? 'bg-amber-500/15 border border-amber-500/40' : 'bg-slate-900/60 border border-slate-800'} flex flex-col gap-2">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                      <span class="font-black text-sm w-7 h-7 flex items-center justify-center rounded-full ${rank === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+                        ${rank + 1}
+                      </span>
+                      <span class="text-2xl">${team.emoji}</span>
+                      <div>
+                        <div class="font-black text-base text-slate-100 ${isCurrent ? 'text-amber-300' : ''}">
+                          ${team.name} ${isCurrent ? '<span class="text-xs text-amber-400 font-bold">(אתם)</span>' : ''}
+                        </div>
+                        <div class="text-xs text-slate-400">
+                          תחנות: <span class="text-cyan-400 font-bold">${count} / ${STATIONS.length - 1}</span>
+                          ${isFinished ? `<span class="text-emerald-400 font-bold mr-2">🏁 סיימו (${timeStr})</span>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-left">
+                      <div class="font-black text-lg text-amber-400">${team.points} <span class="text-xs text-slate-400 font-normal">/ ${MIN_POINTS_FOR_FINISH} נק'</span></div>
+                    </div>
+                  </div>
+                  <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div class="bg-gradient-to-r from-cyan-500 to-amber-400 h-2 rounded-full transition-all duration-500" style="width: ${scorePct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGalleryHTML() {
+      const hasPhotos = state.gallery.length > 0;
+
+      return `
+        <div class="glass-card rounded-3xl p-5 shadow-2xl flex-1 space-y-4 overflow-y-auto custom-scroll">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="font-black text-lg text-slate-100 flex items-center gap-2">
+                <i data-lucide="image" class="w-6 h-6 text-pink-400"></i>
+                גלריית התמונות המשותפת
+              </h2>
+              <p class="text-xs text-slate-400">כל התמונות מכל הצוותים (ניתן להוריד תמונה בודדת או את כולן)</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="downloadAllGalleryImages()" ${hasPhotos ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 transition ${hasPhotos ? 'gold-gradient text-slate-950 shadow-lg active:scale-95 cursor-pointer' : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'}">
+                <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                הורד את כל התמונות (${state.gallery.length})
+              </button>
+              <span class="bg-slate-900 text-amber-400 text-xs px-3 py-2 rounded-xl border border-slate-800 font-bold">
+                ${state.gallery.length} תמונות
+              </span>
+            </div>
+          </div>
+
+          <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            ${!hasPhotos ? `
+              <div class="col-span-full text-center py-12 text-slate-500 text-sm">
+                עדיין לא הועלו תמונות. היו הראשונים להעלות תמונה מהיעד!
+              </div>
+            ` : state.gallery.map((item, idx) => `
+              <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 group relative flex flex-col justify-between">
+                <div class="relative h-40 bg-slate-900 overflow-hidden">
+                  <img src="${item.imageUrl}" alt="${item.stationTitle}" class="w-full h-full object-cover">
+                  <div class="absolute top-2 right-2 bg-slate-950/80 backdrop-blur-md text-xs text-white px-2 py-1 rounded-full flex items-center gap-1 border border-slate-700">
+                    <span>${item.teamEmoji}</span>
+                    <span class="font-semibold">${item.teamName}</span>
+                  </div>
+                </div>
+                <div class="p-3 bg-slate-900/90">
+                  <div class="font-bold text-xs text-slate-200 truncate">${item.stationTitle}</div>
+                  <div class="flex justify-between items-center mt-2">
+                    <span class="text-[10px] text-slate-400">${item.timestamp}</span>
+                    <a href="${item.imageUrl}" download="eilat_treasure_${idx + 1}_${item.id}.jpg" target="_blank" class="text-amber-400 hover:text-amber-300 text-xs font-bold flex items-center gap-1 bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">
+                      <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                      הורד
+                    </a>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadAllGalleryImages() {
+      if (!state.gallery || state.gallery.length === 0) {
+        alert("אין תמונות בגלריה להורדה.");
+        return;
+      }
+
+      state.gallery.forEach((item, index) => {
+        setTimeout(() => {
+          const link = document.createElement('a');
+          const safeTeam = (item.teamName || 'team').replace(/[^\u0590-\u05FFa-zA-Z0-9_-]/g, '_');
+          const safeStation = (item.stationTitle || 'station').replace(/[^\u0590-\u05FFa-zA-Z0-9_-]/g, '_');
+          link.href = item.imageUrl;
+          link.download = `eilat_${index + 1}_${safeTeam}_${safeStation}.jpg`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, index * 220);
+      });
+    }
+
+    function startLocationTracking() {
+      if ("geolocation" in navigator) {
+        navigator.geolocation.watchPosition(
+          (pos) => { state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude }; },
+          (err) => console.warn("GPS watch error:", err),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      }
+    }
+
+    function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const φ1 = lat1 * Math.PI/180;
+      const φ2 = lat2 * Math.PI/180;
+      const Δφ = (lat2-lat1) * Math.PI/180;
+      const Δλ = (lon2-lon1) * Math.PI/180;
+      const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) * Math.sin(Δλ/2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    function openTeamModal() {
+      if (!state.hasReadInstructions || !state.isGameStarted) return;
+      renderTeamSelectList();
+      document.getElementById('teamModal').classList.remove('hidden');
+    }
+
+    function closeTeamModal() {
+      document.getElementById('teamModal').classList.add('hidden');
+    }
+
+    function renderTeamSelectList() {
+      const container = document.getElementById('teamSelectList');
+      container.innerHTML = state.teams.map(t => `
+        <button onclick="selectTeamFromModal(${t.id})" class="w-full text-right p-3 rounded-xl border ${t.id === state.currentTeamId ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-slate-900/60 border-slate-800 text-slate-300'} flex justify-between items-center hover:bg-slate-800">
+          <div class="flex items-center gap-2">
+            <span>${t.emoji}</span>
+            <span class="font-bold text-sm">${t.name}</span>
+          </div>
+          <span class="text-xs text-amber-400 font-black">${t.points} נק'</span>
+        </button>
+      `).join('');
+    }
+
+    function selectTeamFromModal(teamId) {
+      state.currentTeamId = teamId;
+      saveLocalState();
+      closeTeamModal();
+      renderApp();
+    }
+
+    function selectEmoji(emoji, btnEl) {
+      state.selectedEmoji = emoji;
+      document.querySelectorAll('.emoji-btn').forEach(btn => {
+        btn.classList.remove('bg-amber-500/30', 'border', 'border-amber-400');
+      });
+      if (btnEl) {
+        btnEl.classList.add('bg-amber-500/30', 'border', 'border-amber-400');
+      }
+    }
+
+    function createNewTeamFromModal() {
+      const nameInput = document.getElementById('modalNewTeamName');
+      const name = nameInput.value.trim();
+      if (!name) { alert("נא להזין שם צוות"); return; }
+
+      const newTeam = {
+        id: Date.now(),
+        name: name,
+        emoji: state.selectedEmoji || '🛡️',
+        points: 0,
+        completedStations: [],
+        finishedTimestamp: null,
+        milestoneShown: false
+      };
+
+      state.teams.push(newTeam);
+      state.currentTeamId = newTeam.id;
+      nameInput.value = '';
+
+      pushTeamState(newTeam);
+      saveLocalState();
+      closeTeamModal();
+      renderApp();
+    }
+  </script>
+
+  <!-- Global Hidden Photo Input -->
+  <input type="file" id="photoInputGlobal" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUploadGlobal(event)">
+</body>
+</html>
